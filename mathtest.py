@@ -1,12 +1,61 @@
 import sys
+import time
 import math
 from cli import setup_parser
 from calc.equation import solve
 import calc.stats as stats  
 import calc.series as series
 import calc.integration as integration  
+from calc.arrays import MIN_VALUE, MAX_VALUE, MAX_COUNT, MAX_SEARCH, заполнить, двоичный_поиск
+from calc.sorting import METHODS
 
 MAX_STATS_VALUE = 10000
+
+def измерить(название, операция, параметры):
+    начало = time.perf_counter()
+    результат = operation(*параметры) if 'operation' in locals() else операция(*параметры)
+    время = time.perf_counter() - начало
+    sys.stderr.write(f"Время операции {название}: {время:.6f} с\n")
+    return результат
+
+def прочитать_массив(путь):
+    if путь:
+        try:
+            with open(путь, "r", encoding="utf-8-sig") as f:
+                текст = f.read()
+        except FileNotFoundError:
+            raise OSError("файл не открывается")
+    else:
+        строки = []
+        sys.stderr.write("Введите элементы массива (пустая строка или EOF для окончания):\n")
+        while True:
+            try:
+                строка = input()
+                if not строка.strip():
+                    break
+                строки.append(строка)
+            except EOFError:
+                break
+        текст = " ".join(строки)
+    
+    текст = текст.replace(",", " ")
+    слова = текст.split()
+    values = [int(w) for w in слова]
+    
+    if not (1 <= len(values) <= MAX_COUNT):
+        raise ValueError(f"количество элементов вне диапазона 1..{MAX_COUNT}")
+    if any(not (MIN_VALUE <= v <= MAX_VALUE) for v in values):
+        raise ValueError(f"элементы массива должны быть в диапазоне {MIN_VALUE}..{MAX_VALUE}")
+    return values
+
+def записать_массив(путь, values):
+    строка = " ".join(str(x) for x in values) + "\n"
+    if путь:
+        with open(путь, "w", encoding="utf-8") as f:
+            f.write(строка)
+        sys.stderr.write(f"Записано элементов: {len(values)} в файл {путь}\n")
+    else:
+        print(строка, end="")
 
 def handle_solve(args):
     coefs = [args.a, args.b, args.c]
@@ -141,6 +190,40 @@ def handle_integrate(args):
     print(f"Значение интеграла: {result_val:.4f}")
     return 0
 
+def handle_fill(args):
+    if not (1 <= args.count <= MAX_COUNT):
+        raise ValueError(f"количество элементов вне диапазона 1..{MAX_COUNT}")
+    if args.min > args.max or args.min < MIN_VALUE or args.max > MAX_VALUE:
+        raise ValueError("некорректные границы генерации массива")
+    
+    массив = измерить("fill", заполнить, [args.count, args.min, args.max, args.seed])
+    записать_массив(args.output, массив)
+    return 0
+
+def handle_sort(args):
+    массив = прочитать_массив(args.input)
+    descending = (args.order == "desc")
+    
+    измерить(f"sort ({args.method})", METHODS[args.method], [массив, descending])
+    записать_массив(args.output, массив)
+    sys.stderr.write("Массив отсортирован.\n")
+    return 0
+
+def handle_search(args):
+    if abs(args.value) > MAX_SEARCH:
+        raise ValueError(f"модуль искомого числа превышает {MAX_SEARCH}")
+        
+    массив = прочитать_массив(args.input)
+    if any(массив[i] > массив[i + 1] for i in range(len(массив) - 1)):
+        raise ValueError("массив не упорядочен по возрастанию")
+        
+    индекс = двоичный_поиск(массив, args.value)
+    if индекс is None:
+        print(f"Значение {args.value} не найдено.")
+        return 1
+    print(f"Значение {args.value} имеет элемент с индексом {индекс + 1}.")
+    return 0
+
 def main(argv):
     parser = setup_parser()
     args = parser.parse_args(argv)
@@ -158,6 +241,12 @@ def main(argv):
             return handle_series(args)
         elif args.command == "integrate":
             return handle_integrate(args)
+        elif args.command == "fill":
+            return handle_fill(args)
+        elif args.command == "sort":
+            return handle_sort(args)
+        elif args.command == "search":
+            return handle_search(args)
             
     except (ValueError, OSError) as error:
         print(f"ОШИБКА: {error}", file=sys.stderr)
