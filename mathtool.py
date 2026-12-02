@@ -1,86 +1,228 @@
 import sys
+import time
 import math
+from cli import setup_parser
+from calc.equation import solve
+import calc.stats as stats  
+import calc.series as series
+import calc.integration as integration  
+from calc.arrays import MIN_VALUE, MAX_VALUE, MAX_COUNT, MAX_SEARCH, заполнить, двоичный_поиск
+from calc.sorting import METHODS
 
-MAX_VALUE = 10000
+MAX_STATS_VALUE = 10000
 
-def error(msg):
-    print(msg, file=sys.stderr)
-    sys.exit(1)
+def измерить(название, операция, параметры):
+    """Измеряет чистое время выполнения расчетной операции (пункт 3.3)."""
+    начало = time.perf_counter()
+    результат = операция(*параметры)
+    время = time.perf_counter() - начало
+    sys.stderr.write(f"Время операции {название}: {время:.6f} с\n")
+    return результат
 
-def print_help():
-    print("mathtool — решение уравнений вида A*x^2 + B*x + C = 0")
-    print("Использование:")
-    print("    python mathtool.py                         вывод справки")
-    print("    python mathtool.py --help                  вывод справки")
-    print("    python mathtool.py solve                   ввод коэффициентов с клавиатуры")
-    print("    python mathtool.py solve -a 0 -b 2 -c -9   решение с заданными коэффициентами\n")
-    print(f"Коэффициенты A, B, C — целые числа, по модулю не превышающие {MAX_VALUE}.")
+def прочитать_массив(путь):
+    """Читает массив целых чисел из файла или клавиатуры с валидацией (пункт 2.2)."""
+    if путь:
+        try:
+            with open(путь, "r", encoding="utf-8-sig") as f:
+                текст = f.read()
+        except FileNotFoundError:
+            raise OSError("файл не открывается")
+    else:
+        строки = []
+        sys.stderr.write("Введите элементы массива (пустая строка или EOF для окончания):\n")
+        while True:
+            try:
+                строка = input()
+                if not строка.strip():
+                    break
+                строки.append(строка)
+            except EOFError:
+                break
+        текст = " ".join(строки)
+    
+    текст = текст.replace(",", " ")
+    слова = текст.split()
+    values = [int(w) for w in слова]
+    
+    if not (1 <= len(values) <= MAX_COUNT):
+        raise ValueError(f"количество элементов вне диапазона 1..{MAX_COUNT}")
+    if any(not (MIN_VALUE <= v <= MAX_VALUE) for v in values):
+        raise ValueError(f"элементы массива должны быть в диапазоне {MIN_VALUE}..{MAX_VALUE}")
+    return values
 
-def parse_args():
-    if len(sys.argv) == 1 or (len(sys.argv) == 2 and sys.argv[1] == "--help"):
-        print_help()
-        sys.exit(0)
+def записать_массив(путь, values):
+    """Записывает массив в файл одной строкой через пробел или выводит на экран (пункт 2.2)."""
+    строка = " ".join(str(x) for x in values) + "\n"
+    if путь:
+        with open(путь, "w", encoding="utf-8") as f:
+            f.write(строка)
+        sys.stderr.write(f"Записано элементов: {len(values)} в файл {путь}\n")
+    else:
+        print(строка, end="")
 
-    if sys.argv[1] != "solve":
-        error("ОШИБКА: неизвестная команда")
-
-    if len(sys.argv) == 2:
-        return None
-
-    if len(sys.argv) == 8:
-        if sys.argv[2] != "-a" or sys.argv[4] != "-b" or sys.argv[6] != "-c":
-            error("ОШИБКА: неизвестный параметр")
-        return sys.argv[3], sys.argv[5], sys.argv[7]
-
-    error("ОШИБКА: неверный набор параметров")
-
-def get_coefficients(source):
-    try:
-        if source is None:
+def handle_solve(args):
+    coefs = [args.a, args.b, args.c]
+    count_given = sum(1 for x in coefs if x is not None)
+    if count_given == 0:
+        try:
             a = int(input("Введите A: "))
             b = int(input("Введите B: "))
             c = int(input("Введите C: "))
-        else:
-            a = int(source[0])
-            b = int(source[1])
-            c = int(source[2])
-        return a, b, c
-    except ValueError:
-        error("ОШИБКА: коэффициент не является целым числом")
-
-def validate(a, b, c):
-    if abs(a) > MAX_VALUE or abs(b) > MAX_VALUE or abs(c) > MAX_VALUE:
-        error("ОШИБКА: значение вне допустимого диапазона")
-
-def solve(a, b, c):
-    if a == 0:
-        if b != 0:
-            print("Уравнение линейное")
-            x = int(-c / b)
-            print(f"x = {x:.3f}")
-        else:
-            error("ОШИБКА: это не уравнение, неизвестное отсутствует")
+        except ValueError:
+            raise ValueError("коэффициент не является целым числом")
+    elif count_given == 3:
+        a, b, c = args.a, args.b, args.c
     else:
-        print("Уравнение квадратное")
-        d = b * b - 4 * a * c
-        print(f"Дискриминант = {d}")
-        if d > 0:
-            x1 = (-b + math.sqrt(d)) / (2 * a)
-            x2 = (-b - math.sqrt(d)) / (2 * a)
-            print(f"x1 = {x1:.3f}")
-            print(f"x2 = {x2:.3f}")
-        elif d == 0:
-            x = -b / (2 * a)
-            print(f"x = {x:.3f}")
-        else:
-            print("Действительных корней нет")
+        raise ValueError("укажите все три коэффициента либо ни одного")
 
-def main():
-    source = parse_args()
-    a, b, c = get_coefficients(source)
-    validate(a, b, c)
-    solve(a, b, c)
-    sys.exit(0)
+    kind, d, roots = solve(a, b, c)
+    print("Уравнение линейное" if kind == "линейное" else "Уравнение квадратное")
+    if d is not None:
+        print(f"Дискриминант: {d}")
+    if len(roots) == 2:
+        print(f"x1 = {roots[0]:.3f}\nx2 = {roots[1]:.3f}")
+    elif len(roots) == 1:
+        print(f"x = {roots[0]:.3f}")
+    else:
+        print("Действительных корней нет")
+    return 0
+
+def handle_stats(args):
+    if args.input:
+        try:
+            with open(args.input, 'r', encoding='utf-8') as f:
+                lines = f.readlines()
+        except FileNotFoundError:
+            raise OSError("файл не открывается")
+    else:
+        lines = []
+        while True:
+            try:
+                user_str = input()
+                if user_str == "":
+                    break
+                lines.append(user_str)
+            except EOFError:
+                break
+                
+    values = []
+    for line in lines:
+        for token in line.split():
+            try:
+                val = float(token)
+                if not math.isfinite(val):
+                    raise ValueError("обнаружено некорректное число (NaN или Infinity)")
+                if abs(val) > MAX_STATS_VALUE:
+                    raise ValueError(f"число {val} превышает по модулю {MAX_STATS_VALUE}")
+                values.append(val)
+                if len(values) > 20:
+                    raise ValueError("последовательность содержит более 20 чисел")
+            except ValueError as e:
+                if "превышает" in str(e) or "содержит" in str(e) or "NaN" in str(e):
+                    raise e
+                raise ValueError(f"некорректный элемент ввода: '{token}'")
+
+    if not values:
+        raise ValueError("последовательность пуста")
+
+    metrics = [
+        ("Количество",     lambda v: len(v),             "d"),
+        ("Сумма",          stats.get_sum,                ".3f"),
+        ("Ср. арифм.",     stats.get_mean,               ".3f"),
+        ("Сумма кв.",      stats.get_sum_sq,             ".3f"),
+        ("Ср. кв.",        stats.get_rms,                ".3f"),
+        ("Дисперсия",      stats.get_variance,           ".3f"),
+        ("СКО",            stats.get_std_dev_n,          ".3f"),
+        ("Станд. откл.",   stats.get_std_dev_n1,         ".3f"),
+        ("Наименьшее",     stats.get_min,                ".3f"),
+        ("Наибольшее",     stats.get_max,                ".3f"),
+        ("Положительных",  stats.get_positives,          "d"),
+        ("Отрицательных",  stats.get_negatives,          "d")
+    ]
+    for label, func, fmt in metrics:
+        res = func(values)
+        print(f"{label}: НЕ СУЩЕСТВУЕТ" if res is None else f"{label}: {res:{fmt}}")
+    return 0
+
+def handle_series(args):
+    series_map = {"third": series.sum_third, "sqplus": series.sum_sqplus}
+    if args.func not in series_map:
+        raise ValueError(f"неизвестное имя ряда: '{args.func}'")
+    if args.terms is not None and (args.terms < 1 or args.terms > 10000):
+        raise ValueError("количество слагаемых должно быть в диапазоне от 1 до 10000")
+    if args.eps is not None and (args.eps <= 0 or args.eps > 0.0001):
+        raise ValueError("точность должна быть строго больше 0 и не превышать 0.0001")
+
+    calc_func = series_map[args.func]
+    formula, count, total_sum = calc_func(terms=args.terms, eps=args.eps)
+    print(f"S = {formula}\nСлагаемых: {count}\nСумма ряда: {total_sum:.4f}")
+    return 0
+
+def handle_integrate(args):
+    if args.steps < 1 or args.steps > 100000:
+        raise ValueError("количество шагов должно быть в диапазоне от 1 до 100000")
+    formula, result_val = integration.integrate(func_name=args.func, start=args.start, to=args.to, steps=args.steps)
+    print(f"F(x) = {formula}\nЗначение интеграла: {result_val:.4f}")
+    return 0
+
+
+def handle_fill(args):
+    """Обработчик команды fill (пункт 2.3)."""
+    if not (1 <= args.count <= MAX_COUNT):
+        raise ValueError(f"количество элементов вне диапазона 1..{MAX_COUNT}")
+    if args.min > args.max or args.min < MIN_VALUE or args.max > MAX_VALUE:
+        raise ValueError("некорректные границы генерации массива")
+    
+    массив = измерить("fill", заполнить, [args.count, args.min, args.max, args.seed])
+    записать_массив(args.output, массив)
+    return 0
+
+def handle_sort(args):
+    """Обработчик команды sort (пункт 2.5)."""
+    массив = прочитать_массив(args.input)
+    descending = (args.order == "desc")
+    
+    измерить(f"sort ({args.method})", METHODS[args.method], [массив, descending])
+    записать_массив(args.output, массив)
+    sys.stderr.write("Массив отсортирован.\n")
+    return 0
+
+def handle_search(args):
+    """Обработчик команды search (пункт 2.9)."""
+    if abs(args.value) > MAX_SEARCH:
+        raise ValueError(f"модуль искомого числа превышает {MAX_SEARCH}")
+        
+    массив = прочитать_массив(args.input)
+    # Проверка упорядоченности по возрастанию перед поиском
+    if any(массив[i] > массив[i + 1] for i in range(len(массив) - 1)):
+        raise ValueError("массив не упорядочен по возрастанию")
+        
+    индекс = двоичный_поиск(массив, args.value)
+    if индекс is None:
+        print(f"Значение {args.value} не найдено.")
+        return 1
+    print(f"Значение {args.value} имеет элемент с индексом {индекс + 1}.")
+    return 0
+
+def main(argv):
+    parser = setup_parser()
+    args = parser.parse_args(argv)
+    
+    if args.command is None:
+        parser.print_help()
+        return 0
+        
+    try:
+        if args.command == "solve": return handle_solve(args)
+        elif args.command == "stats": return handle_stats(args)
+        elif args.command == "series": return handle_series(args)
+        elif args.command == "integrate": return handle_integrate(args)
+        elif args.command == "fill": return handle_fill(args)
+        elif args.command == "sort": return handle_sort(args)
+        elif args.command == "search": return handle_search(args)
+    except (ValueError, OSError) as error:
+        print(f"ОШИБКА: {error}", file=sys.stderr)
+        return 1
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

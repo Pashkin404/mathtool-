@@ -6,6 +6,9 @@ def term_third(n: int) -> float:
 def term_sqplus(n: int) -> float:
     return ((-1) ** (n - 1)) / (n ** 2)
 
+def term_tst (n: int) -> float:
+    return ((-1) ** (n)) / (n**3 - 12)
+
 def sum_by_terms(term_func, count: int) -> float:
     total_sum = 0.0
     for n in range(1, count + 1):
@@ -45,4 +48,13 @@ def sum_sqplus(terms: int = None, eps: float = None):
         return formula, terms, total_sum
     if eps is not None:
         count, total_sum = sum_by_eps(term_sqplus, eps)
+        return formula, count, total_sum
+
+def sum_tst (terms: int = None, eps: float = None):
+    formula = "none"
+    if terms is not None:
+        total_sum = sum_by_terms(term_tst, terms)
+        return formula, terms, total_sum
+    if eps is not None:
+        count, total_sum = sum_by_eps(term_tst, eps)
         return formula, count, total_sum

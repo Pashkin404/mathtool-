@@ -6,14 +6,15 @@ from calc.equation import solve
 import calc.stats as stats  
 import calc.series as series
 import calc.integration as integration  
-from calc.arrays import MIN_VALUE, MAX_VALUE, MAX_COUNT, MAX_SEARCH, заполнить, двоичный_поиск
+from calc.arrays import MIN_VALUE, MAX_VALUE, MAX_COUNT, MAX_SEARCH, заполнить, двоичный_поиск, shuffle
 from calc.sorting import METHODS
+from calc.selection import statistic
 
 MAX_STATS_VALUE = 10000
 
 def измерить(название, операция, параметры):
     начало = time.perf_counter()
-    результат = operation(*параметры) if 'operation' in locals() else операция(*параметры)
+    результат = операция(*параметры)
     время = time.perf_counter() - начало
     sys.stderr.write(f"Время операции {название}: {время:.6f} с\n")
     return результат
@@ -224,6 +225,19 @@ def handle_search(args):
     print(f"Значение {args.value} имеет элемент с индексом {индекс + 1}.")
     return 0
 
+def handle_select(args):
+    массив = прочитать_массив(args.input)
+    значение = измерить("select", statistic, [массив, args.rank, args.seed])
+    print(f"Значение порядковой статистики: {значение}")
+    return 0
+
+def handle_shuffle(args):
+    массив = прочитать_массив(args.input)
+    измерить("shuffle", shuffle, [массив, args.seed])
+    записать_массив(args.output, массив)
+    sys.stderr.write("Массив перемешан.\n")
+    return 0
+
 def main(argv):
     parser = setup_parser()
     args = parser.parse_args(argv)
@@ -247,6 +261,10 @@ def main(argv):
             return handle_sort(args)
         elif args.command == "search":
             return handle_search(args)
+        elif args.command == "select":
+            return handle_select(args)
+        elif args.command == "shuffle":
+            return handle_shuffle(args)
             
     except (ValueError, OSError) as error:
         print(f"ОШИБКА: {error}", file=sys.stderr)
