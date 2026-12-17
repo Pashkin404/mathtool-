@@ -56,13 +56,15 @@ def записать_массив(путь, values):
             f.write(строка)
         sys.stderr.write(f"Записано элементов: {len(values)} в файл {путь}\n")
     else:
-        print(строка, end="")
+       pass
+#      print(строка, end="")
 
 def handle_solve(args):
     coefs = [args.a, args.b, args.c]
     count_given = sum(1 for x in coefs if x is not None)
     
     if count_given == 0:
+
         try:
             a = int(input("Введите A: "))
             b = int(input("Введите B: "))
@@ -265,6 +267,13 @@ def main(argv):
             return handle_select(args)
         elif args.command == "shuffle":
             return handle_shuffle(args)
+#        elif args.command == "quick":
+#            args.method = "quick"
+#            return handle_sort(args)
+#       elif args.command == "merge":
+#           args.method = "merge"
+#            return handle_sort(args)
+        
             
     except (ValueError, OSError) as error:
         print(f"ОШИБКА: {error}", file=sys.stderr)

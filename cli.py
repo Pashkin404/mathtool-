@@ -52,4 +52,14 @@ def setup_parser():
     p_shuffle.add_argument("--seed", type=int, default=None)
     p_shuffle.add_argument("-o", "--output", default=None)
 
+#     p_quick = subparsers.add_parser('quick')
+#     p_quick.add_argument("--order", choices=["asc", "desc"], default="asc")
+#     p_quick.add_argument("-i", "--input", default=None)
+#     p_quick.add_argument("-o", "--output", default=None)
+
+#    p_merge = subparsers.add_parser('merge')
+#    p_merge.add_argument("--order", choices=["asc", "desc"], default="asc") 
+#    p_merge.add_argument("-i", "--input", default=None)
+#    p_merge.add_argument("-o", "--output", default=None)
+  
     return parser

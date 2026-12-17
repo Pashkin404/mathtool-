@@ -17,6 +17,14 @@ def bubble(массив, descending=False):
         if not были_обмены:
             break
 
+# def bubble(массив, descending=False):
+#    n = len(массив)
+#    for i in range(n - 1):
+#        for j in range(n - 1 - i):
+#            if не_по_порядку(массив[j], массив[j + 1], descending):
+#                массив[j], массив[j + 1] = массив[j + 1], массив[j]
+
+
 def selection(массив, descending=False):
     n = len(массив)
     for i in range(n - 1):
